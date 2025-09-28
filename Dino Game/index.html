@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="ne">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Full Dinosaur Runner — Single File</title>
+<style>
+  :root{
+    --bg:#e9f6ff;
+    --ground:#7bb26a;
+    --panel: rgba(255,255,255,0.9);
+    --accent:#2b7cff;
+    --muted:#666;
+    --font-sans: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(#cfeaff, var(--bg));font-family:var(--font-sans);-webkit-font-smoothing:antialiased}
+  .app {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    padding:24px;
+    box-sizing:border-box;
+  }
+  .card {
+    width:100%;
+    max-width:980px;
+    background:linear-gradient(180deg,rgba(255,255,255,0.85),rgba(255,255,255,0.98));
+    border-radius:14px;
+    box-shadow:0 10px 30px rgba(18,55,100,0.12);
+    overflow:hidden;
+    position:relative;
+  }
+  header.ui {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:12px 18px;
+    gap:12px;
+  }
+  .title {
+    display:flex;
+    align-items:center;
+    gap:12px;
+  }
+  .logo {
+    width:42px;height:42px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#8ce1ff);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:18px;
+    box-shadow:0 6px 18px rgba(43,124,255,0.18);
+  }
+  .title h1{margin:0;font-size:18px}
+  .controls {display:flex;gap:8px;align-items:center}
+  .btn {
+    padding:8px 12px;border-radius:10px;border:0;background:var(--accent);color:white;font-weight:600;cursor:pointer;box-shadow:0 6px 14px rgba(43,124,255,0.12);
+  }
+  .btn.ghost {background:transparent;color:var(--muted);box-shadow:none;border:1px solid rgba(0,0,0,0.06)}
+  .meta {font-size:13px;color:var(--muted)}
+  /* Game area */
+  .game-wrap {position:relative;padding:18px;display:flex;gap:18px}
+  #gameCanvas {
+    background:linear-gradient(180deg, transparent 0%, rgba(255,255,255,0.1) 100%);
+    border-radius:12px;
+    display:block;
+    width:100%;
+    height:420px;
+    box-shadow: inset 0 -10px 30px rgba(0,0,0,0.03), 0 8px 30px rgba(11,33,69,0.06);
+  }
+  aside.panel {
+    width:260px;min-width:200px;
+    padding:14px;border-radius:12px;background:var(--panel);align-self:flex-start;
+    box-shadow:0 6px 20px rgba(12,34,60,0.04);
+  }
+  .stat {display:flex;justify-content:space-between;padding:8px 6px;border-radius:8px;background:linear-gradient(180deg,rgba(255,255,255,0.6),rgba(255,255,255,0.4));margin-bottom:8px}
+  .hint {font-size:13px;color:var(--muted);margin-top:10px}
+  .footer {padding:10px 18px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+  .center {text-align:center}
+  /* Mobile hint */
+  .touch-hint{position:absolute;left:18px;bottom:18px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.7);font-weight:600;font-size:13px}
+  /* small */
+  @media (max-width:880px){
+    .game-wrap{flex-direction:column}
+    aside.panel{width:100%}
+    #gameCanvas{height:360px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="card" role="application" aria-label="Dinosaur runner game">
+    <header class="ui">
+      <div class="title">
+        <div class="logo">DR</div>
+        <div>
+          <h1>Full Dinosaur Runner</h1>
+          <div class="meta">Press Space / Tap to jump • Hold Down to duck</div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn" id="startBtn">Start</button>
+        <button class="btn ghost" id="pauseBtn">Pause</button>
+        <button class="btn ghost" id="resetBtn">Restart</button>
+      </div>
+    </header>
+
+    <div class="game-wrap">
+      <canvas id="gameCanvas" width="900" height="420"></canvas>
+
+      <aside class="panel" aria-label="Game stats and settings">
+        <div class="stat"><div>Score</div><div id="score">0</div></div>
+        <div class="stat"><div>High Score</div><div id="highscore">0</div></div>
+        <div class="stat"><div>Distance</div><div id="distance">0m</div></div>
+
+        <div style="margin-top:10px">
+          <label style="display:flex;gap:8px;align-items:center">
+            <input type="checkbox" id="soundToggle" checked /> Enable Sound
+          </label>
+        </div>
+
+        <div style="margin-top:12px;font-weight:700">Controls</div>
+        <div class="hint">Keyboard: Space jump / ArrowDown duck / P pause</div>
+        <div class="hint">Touch: Tap to jump — Hold to duck</div>
+
+        <div style="margin-top:12px;font-weight:700">Difficulty</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn ghost" id="diffEasy">Easy</button>
+          <button class="btn ghost" id="diffNorm">Normal</button>
+          <button class="btn ghost" id="diffHard">Hard</button>
+        </div>
+
+        <div class="hint" style="margin-top:12px">Tip: Survive longer to activate speed-up powerups. Day/night changes while you play.</div>
+      </aside>
+    </div>
+
+    <div class="footer">
+      <div>Made with ❤️ — Single-file HTML</div>
+      <div style="font-size:12px;color:var(--muted)">Tap/Space to play • {score saved locally}</div>
+    </div>
+
+    <div class="touch-hint" id="touchHint" style="display:none">Tap to jump</div>
+  </div>
+</div>
+
+<script>
+/* -------------------------
+  Full Single-file Dino Runner
+  - Responsive canvas
+  - Keyboard + touch controls
+  - Local highscore
+  - Basic synthesized sound
+  - Polished UI and settings
+---------------------------*/
+
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  let W = canvas.width, H = canvas.height;
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.style.width = '100%'; canvas.style.height = canvas.height + 'px';
+  function resizeCanvas(){
+    const rect = canvas.getBoundingClientRect();
+    W = Math.floor(rect.width * DPR);
+    H = Math.floor(rect.height * DPR);
+    canvas.width = W; canvas.height = H;
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  resizeCanvas();
+  window.addEventListener('resize', () => { resizeCanvas(); });
+
+  // UI elements
+  const startBtn = document.getElementById('startBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const soundToggle = document.getElementById('soundToggle');
+  const scoreEl = document.getElementById('score');
+  const highEl = document.getElementById('highscore');
+  const distEl = document.getElementById('distance');
+  const touchHint = document.getElementById('touchHint');
+
+  // Settings
+  let settings = {
+    sound: true,
+    difficulty: 'normal'
+  };
+
+  // Audio: simple fx via WebAudio
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let audioCtx;
+  function ensureAudio(){
+    if(!audioCtx) audioCtx = new AudioCtx();
+  }
+  function beep(freq=440, time=0.06, type='sine', vol=0.08){
+    if(!settings.sound) return;
+    ensureAudio();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.value = vol;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start();
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + time);
+    o.stop(audioCtx.currentTime + time + 0.02);
+  }
+
+  // Game state
+  let game = null;
+  const storageKey = 'dino_runner_highscore_v1';
+  const highscoreStored = parseInt(localStorage.getItem(storageKey) || '0', 10);
+  highEl.textContent = highscoreStored;
+
+  // Utility
+  function rand(min,max){return Math.random()*(max-min)+min}
+
+  // Game Class
+  class Game {
+    constructor(){
+      this.reset();
+      this.bind();
+    }
+    reset(){
+      this.t = 0;
+      this.running = false;
+      this.paused = false;
+      this.speed = 6; // base
+      this.baseSpeed = 6;
+      this.spawnTimer = 0;
+      this.obstacles = [];
+      this.particles = [];
+      this.powerups = [];
+      this.score = 0;
+      this.distance = 0;
+      this.highscore = parseInt(localStorage.getItem(storageKey) || '0',10);
+      this.player = new Player(60, H/ DPR - 60);
+      this.groundY = H/ DPR - 40;
+      this.bg = new Background();
+      this.night = false;
+      this.dayTimer = 0;
+      this.spawnInterval = 1200; // ms-ish
+      this.lastTime = performance.now();
+      this.difficulty = settings.difficulty;
+      this.applyDifficulty();
+    }
+    applyDifficulty(){
+      if(this.difficulty === 'easy'){ this.baseSpeed = 5; this.spawnInterval = 1400; }
+      else if(this.difficulty === 'normal'){ this.baseSpeed = 6; this.spawnInterval = 1100; }
+      else { this.baseSpeed = 7.5; this.spawnInterval = 900; }
+      this.speed = this.baseSpeed;
+    }
+    bind(){
+      this.loop = this.loop.bind(this);
+      this.togglePause = this.togglePause.bind(this);
+    }
+    start(){
+      if(this.running) return;
+      this.running = true;
+      this.paused = false;
+      this.lastTime = performance.now();
+      requestAnimationFrame(this.loop);
+      if(settings.sound) beep(880,0.06);
+    }
+    stop(){
+      this.running = false;
+    }
+    togglePause(){
+      this.paused = !this.paused;
+      if(!this.paused && this.running){ this.lastTime = performance.now(); requestAnimationFrame(this.loop); }
+    }
+    loop(now){
+      if(!this.running || this.paused) return;
+      const dt = Math.min(40, now - this.lastTime);
+      this.update(dt);
+      this.render();
+      this.lastTime = now;
+      requestAnimationFrame(this.loop);
+    }
+    update(dt){
+      this.t += dt;
+      // speed scale slightly with score
+      this.speed = this.baseSpeed + Math.floor(this.score / 100) * 0.4;
+      // day/night cycle
+      this.dayTimer += dt;
+      if(this.dayTimer > 8000){
+        this.dayTimer = 0;
+        this.night = !this.night;
+      }
+      // spawn obstacles
+      this.spawnTimer += dt;
+      const spawnEvery = Math.max(500, this.spawnInterval - this.score*2);
+      if(this.spawnTimer > spawnEvery){
+        this.spawnTimer = 0;
+        if(Math.random() < 0.12) this.spawnPowerup();
+        else this.obstacles.push(Obstacle.create(this.groundY, this.speed));
+      }
+      // update player
+      this.player.update(dt, this);
+      // update obstacles & check collision
+      for(let i=this.obstacles.length-1;i>=0;i--){
+        const ob = this.obstacles[i];
+        ob.update(dt, this.speed);
+        if(ob.offscreen()) this.obstacles.splice(i,1);
+        else if(ob.collidesWith(this.player)){
+          // if player has shield
+          if(this.player.shield){
+            this.player.shield = false;
+            this.obstacles.splice(i,1);
+            beep(220,0.12,'square');
+          } else {
+            // game over
+            this.running = false;
+            beep(120,0.4,'sawtooth');
+            if(this.score > this.highscore){
+              this.highscore = this.score;
+              localStorage.setItem(storageKey, String(this.highscore));
+              highEl.textContent = this.highscore;
+            }
+            // show restart UI (simple)
+            startBtn.textContent = 'Resume';
+            return;
+          }
+        }
+      }
+      // update powerups
+      for(let i=this.powerups.length-1;i>=0;i--){
+        const p = this.powerups[i];
+        p.update(dt, this.speed);
+        if(p.offscreen()) this.powerups.splice(i,1);
+        else if(p.collidesWith(this.player)){
+          p.applyTo(this.player);
+          this.powerups.splice(i,1);
+          beep(1200,0.06,'triangle');
+        }
+      }
+      // update particles
+      for(let i=this.particles.length-1;i>=0;i--){
+        const p = this.particles[i];
+        p.update(dt);
+        if(p.dead) this.particles.splice(i,1);
+      }
+      // score & distance
+      this.score += Math.floor(dt * 0.03 * (1 + this.speed/10));
+      this.distance += Math.floor(dt * (this.speed/40));
+      scoreEl.textContent = Math.max(0, Math.floor(this.score));
+      distEl.textContent = this.distance + 'm';
+    }
+    spawnPowerup(){
+      this.powerups.push(new Powerup(this.groundY, this.speed));
+    }
+    render(){
+      // clear with dynamic background
+      if(this.night){
+        ctx.fillStyle = '#14213d';
+      } else {
+        ctx.fillStyle = '#cfeaff';
+      }
+      ctx.fillRect(0,0,canvas.width/DPR, canvas.height/DPR);
+
+      // parallax clouds & sun/moon
+      this.bg.render(ctx, this.night, this.t);
+
+      // ground
+      ctx.fillStyle = this.night ? '#254d32' : '#7bb26a';
+      const gY = this.groundY;
+      ctx.fillRect(0, gY, canvas.width/DPR, canvas.height/DPR - gY);
+
+      // player
+      this.player.render(ctx);
+
+      // obstacles & powerups
+      this.powerups.forEach(p => p.render(ctx));
+      this.obstacles.forEach(ob => ob.render(ctx));
+
+      // particles
+      this.particles.forEach(p => p.render(ctx));
+
+      // HUD overlay
+      ctx.fillStyle = 'rgba(0,0,0,0.04)';
+      ctx.fillRect(16,16,160,42);
+      ctx.fillStyle = '#000';
+      ctx.font = '16px system-ui';
+      ctx.fillText('Score: ' + Math.floor(this.score), 26, 40);
+      if(this.player.shield){
+        ctx.fillStyle = '#ffd24d';
+        ctx.fillText('Shield', 200, 40);
+      }
+      // if paused / not running
+      if(!this.running){
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillRect(canvas.width/DPR/2 - 160, canvas.height/DPR/2 - 64, 320, 128);
+        ctx.fillStyle = '#222';
+        ctx.textAlign = 'center';
+        ctx.font = '22px system-ui';
+        ctx.fillText('Game Over', canvas.width/DPR/2, canvas.height/DPR/2 - 8);
+        ctx.font = '14px system-ui';
+        ctx.fillText('Press Restart to try again', canvas.width/DPR/2, canvas.height/DPR/2 + 28);
+        ctx.textAlign = 'start';
+      } else if(this.paused){
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillRect(canvas.width/DPR/2 - 160, canvas.height/DPR/2 - 48, 320, 96);
+        ctx.fillStyle = '#222';
+        ctx.textAlign = 'center';
+        ctx.font = '20px system-ui';
+        ctx.fillText('Paused', canvas.width/DPR/2, canvas.height/DPR/2);
+        ctx.textAlign = 'start';
+      }
+    }
+  }
+
+  // Player
+  class Player {
+    constructor(x, groundY){
+      this.x = x;
+      this.width = 48;
+      this.height = 36;
+      this.y = groundY - this.height;
+      this.vy = 0;
+      this.groundY = groundY;
+      this.jumping = false;
+      this.ducking = false;
+      this.jumpForce = -11.5;
+      this.gravity = 0.6;
+      this.shield = false;
+      this.color = '#2b7cff';
+    }
+    update(dt, game){
+      // apply gravity
+      this.vy += this.gravity;
+      this.y += this.vy;
+      if(this.y > this.groundY - this.height){
+        this.y = this.groundY - this.height;
+        this.vy = 0;
+        this.jumping = false;
+      }
+      // ducking reduces height
+      if(this.ducking && !this.jumping){
+        this.height = 24;
+      } else {
+        this.height = 36;
+      }
+      // minor bob if running
+      if(!this.jumping){
+        // small up-down
+        this.y += Math.sin(performance.now()/120) * 0.02;
+      }
+    }
+    render(ctx){
+      // draw dinosaur as stylized vector
+      const px = this.x, py = this.y;
+      ctx.save();
+      ctx.translate(px, py);
+      // body
+      ctx.fillStyle = this.color;
+      roundRect(ctx, 0, 6, this.width, this.height - 6, 8);
+      ctx.fill();
+      // head
+      ctx.beginPath();
+      ctx.ellipse(this.width - 6, 8, 10, 8, 0, 0, Math.PI*2);
+      ctx.fill();
+      // eye
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(this.width - 4, 6, 3, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#000';
+      ctx.beginPath(); ctx.arc(this.width - 3, 6, 1.2, 0, Math.PI*2); ctx.fill();
+      // legs
+      ctx.fillStyle = this.color;
+      ctx.fillRect(8, this.height - 10, 8, 10);
+      ctx.fillRect(26, this.height - 10, 10, 10);
+      // shield
+      if(this.shield){
+        ctx.strokeStyle = '#ffd24d';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(this.width/2 + 6, this.height/2, this.width/1.6, this.height/1.4, 0, 0, Math.PI*2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    jump(){
+      if(!this.jumping){
+        this.vy = this.jumpForce;
+        this.jumping = true;
+        beep(880,0.06);
+      }
+    }
+    duck(start){
+      this.ducking = start;
+    }
+    bounds(){ return {x:this.x, y:this.y, w:this.width, h:this.height}; }
+  }
+
+  // Round rect helper
+  function roundRect(ctx,x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  // Obstacle
+  class Obstacle {
+    constructor(x, w, h, speed, type='cactus'){
+      this.x = x; this.w = w; this.h = h; this.y = gameRef.groundY - h;
+      this.speed = speed;
+      this.type = type;
+      this.color = '#2f3b2f';
+    }
+    static create(groundY, baseSpeed){
+      const canvasW = canvas.width/DPR;
+      if(Math.random() < 0.3){
+        // tall cactus
+        return new Obstacle(canvasW + 40, 24, Math.floor(rand(30,64)), baseSpeed);
+      } else if(Math.random() < 0.6){
+        // low fence
+        return new Obstacle(canvasW + 40, 36, 26, baseSpeed, 'fence');
+      } else {
+        // bird (flying)
+        const ob = new Obstacle(canvasW + 40, 40, 28, baseSpeed, 'bird');
+        ob.flyY = groundY - rand(80,140);
+        return ob;
+      }
+    }
+    update(dt, speed){
+      this.x -= speed * (dt/16);
+      if(this.type === 'bird'){
+        // bob
+        this.y = (gameRef.groundY - this.h) - Math.sin(this.x/40) * 12;
+      } else {
+        this.y = gameRef.groundY - this.h;
+      }
+    }
+    render(ctx){
+      ctx.save();
+      if(this.type === 'fence'){
+        ctx.fillStyle = '#8b5e3c';
+        roundRect(ctx, this.x, this.y, this.w, this.h, 4);
+        ctx.fill();
+        ctx.fillStyle = '#5b3d28';
+        ctx.fillRect(this.x + this.w/2 - 2, this.y - 6, 4, 6);
+      } else if(this.type === 'bird'){
+        ctx.fillStyle = '#a83232';
+        ctx.beginPath();
+        ctx.ellipse(this.x+16, this.y+10, 18, 10, 0, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(this.x+22, this.y+8, 3,0,Math.PI*2); ctx.fill();
+      } else {
+        // cactus-ish
+        ctx.fillStyle = '#14632b';
+        roundRect(ctx, this.x, this.y, this.w, this.h, 6);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    offscreen(){ return this.x + this.w < -40; }
+    collidesWith(player){
+      const a = {x:this.x, y:this.y, w:this.w, h:this.h};
+      const b = player.bounds();
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+  }
+
+  // Powerup
+  class Powerup {
+    constructor(groundY, speed){
+      const canvasW = canvas.width/DPR;
+      this.x = canvasW + 60;
+      this.y = groundY - rand(80,160);
+      this.size = 22;
+      this.type = Math.random() < 0.5 ? 'shield' : 'score';
+      this.speed = speed;
+      this.color = this.type === 'shield' ? '#ffd24d' : '#4de68e';
+    }
+    update(dt, speed){
+      this.x -= speed * (dt/16);
+    }
+    render(ctx){
+      ctx.save();
+      ctx.beginPath();
+      ctx.fillStyle = this.color;
+      ctx.arc(this.x+this.size/2, this.y+this.size/2, this.size/2, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = '12px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText(this.type === 'shield' ? 'S' : '+', this.x + this.size/2, this.y+this.size/2 + 4);
+      ctx.restore();
+    }
+    offscreen(){ return this.x + this.size < -40; }
+    collidesWith(player){
+      const a = {x:this.x, y:this.y, w:this.size, h:this.size};
+      const b = player.bounds();
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+    applyTo(player){
+      if(this.type === 'shield') player.shield = true;
+      else player.game.score += 100;
+    }
+  }
+
+  // Background / parallax
+  class Background {
+    constructor(){
+      this.clouds = [];
+      for(let i=0;i<6;i++){
+        this.clouds.push({x:rand(0,canvas.width/DPR), y:rand(30,160), s:rand(0.6,1.6)});
+      }
+    }
+    render(ctx, night, t){
+      // sun / moon
+      const cx = canvas.width/DPR - 120;
+      const cy = 80;
+      if(night){
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI*2); ctx.fill();
+        // stars
+        for(let i=0;i<30;i++){
+          ctx.fillStyle = 'rgba(255,255,255,'+Math.random()+')';
+          ctx.fillRect((i*37)% (canvas.width/DPR), (i*73)%120, 2,2);
+        }
+      } else {
+        const g = ctx.createLinearGradient(cx-30,cy-30,cx+30,cy+30);
+        g.addColorStop(0,'#ffd54d'); g.addColorStop(1,'#ff8a00');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI*2); ctx.fill();
+      }
+      // clouds
+      this.clouds.forEach((c,i) => {
+        const x = (c.x - (t/20)*(c.s)) % (canvas.width/DPR + 200);
+        const y = c.y + Math.sin((t/600)+(i))*6;
+        drawCloud(ctx, x, y, 48*c.s, 18*c.s, night);
+      });
+      // distant hills
+      ctx.fillStyle = night ? '#0f2b1a' : '#9fd99d';
+      ctx.beginPath();
+      ctx.moveTo(0, canvas.height/DPR - 80);
+      ctx.quadraticCurveTo(120, canvas.height/DPR - 180, 320, canvas.height/DPR - 80);
+      ctx.quadraticCurveTo(520, canvas.height/DPR - 10, 720, canvas.height/DPR - 80);
+      ctx.quadraticCurveTo(900, canvas.height/DPR - 160, canvas.width/DPR, canvas.height/DPR - 80);
+      ctx.lineTo(canvas.width/DPR, canvas.height/DPR);
+      ctx.lineTo(0, canvas.height/DPR);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function drawCloud(ctx, x, y, w, h, night){
+    ctx.save();
+    ctx.fillStyle = night ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.9)';
+    ctx.beginPath();
+    ctx.ellipse(x+0.2*w, y, w*0.5, h*0.6, 0, 0, Math.PI*2);
+    ctx.ellipse(x+0.6*w, y-4, w*0.45, h*0.55, 0, 0, Math.PI*2);
+    ctx.ellipse(x+0.8*w, y+2, w*0.35, h*0.5, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Particle (for small fx)
+  class Particle {
+    constructor(x,y){
+      this.x = x; this.y = y;
+      this.vx = rand(-1.5,1.5); this.vy = rand(-3, -1);
+      this.life = rand(400,900);
+      this.t = 0; this.dead = false;
+    }
+    update(dt){ this.t += dt; this.x += this.vx * dt/16; this.y += this.vy * dt/16; if(this.t > this.life) this.dead = true; }
+    render(ctx){
+      ctx.fillStyle = 'rgba(0,0,0,'+ (1 - this.t/this.life) +')';
+      ctx.fillRect(this.x, this.y, 2,2);
+    }
+  }
+
+  // Small global ref for obstacle create
+  let gameRef = null;
+
+  // instantiate game
+  function newGame(){
+    gameRef = new Game();
+    gameRef.player.game = gameRef;
+    game = gameRef;
+    updateUI();
+    renderOnce();
+  }
+  newGame();
+
+  // UI bindings
+  startBtn.addEventListener('click', () => {
+    if(!game.running){
+      game.start();
+      startBtn.textContent = 'Playing';
+    } else {
+      // if running, toggle pause
+      game.togglePause();
+      pauseBtn.textContent = game.paused ? 'Resume' : 'Pause';
+    }
+  });
+  pauseBtn.addEventListener('click', () => {
+    if(game){
+      game.togglePause();
+      pauseBtn.textContent = game.paused ? 'Resume' : 'Pause';
+    }
+  });
+  resetBtn.addEventListener('click', () => {
+    newGame();
+    startBtn.textContent = 'Start';
+    pauseBtn.textContent = 'Pause';
+  });
+
+  soundToggle.addEventListener('change', (e) => {
+    settings.sound = soundToggle.checked;
+  });
+
+  document.getElementById('diffEasy').addEventListener('click', () => { settings.difficulty='easy'; game.difficulty='easy'; game.applyDifficulty(); });
+  document.getElementById('diffNorm').addEventListener('click', () => { settings.difficulty='normal'; game.difficulty='normal'; game.applyDifficulty(); });
+  document.getElementById('diffHard').addEventListener('click', () => { settings.difficulty='hard'; game.difficulty='hard'; game.applyDifficulty(); });
+
+  // Input handling
+  let touching = false, touchStartY = 0;
+  window.addEventListener('keydown', (e) => {
+    if(e.code === 'Space'){ e.preventDefault(); if(game) game.player.jump(); if(!game.running) { game.start(); startBtn.textContent='Playing'; } }
+    if(e.code === 'ArrowDown'){ game && game.player.duck(true); }
+    if(e.key === 'p' || e.key === 'P'){ game && game.togglePause(); }
+  });
+  window.addEventListener('keyup', (e)=>{
+    if(e.code === 'ArrowDown'){ game && game.player.duck(false); }
+  });
+
+  // touch: single tap to jump, long press to duck
+  canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const t = e.touches[0];
+    touching = true; touchStartY = t.clientY;
+    if(game && !game.running){ game.start(); startBtn.textContent='Playing'; }
+    // immediate jump
+    game && game.player.jump();
+    // if press and hold -> duck
+    this._duckTimeout = setTimeout(()=>{ game && game.player.duck(true); }, 220);
+    // show hint for mobile
+    touchHint.style.display = 'block';
+    setTimeout(()=>{ touchHint.style.display = 'none'; }, 900);
+  }, {passive:false});
+  canvas.addEventListener('touchend', (e) => {
+    touching = false;
+    clearTimeout(this._duckTimeout);
+    game && game.player.duck(false);
+  });
+
+  // basic mouse support: click to jump
+  canvas.addEventListener('mousedown', (e) => {
+    if(game && !game.running){ game.start(); startBtn.textContent='Playing'; }
+    game && game.player.jump();
+  });
+
+  // small render to show layout
+  function renderOnce(){
+    ctx.fillStyle = '#cfeaff';
+    ctx.fillRect(0,0,canvas.width/DPR, canvas.height/DPR);
+    ctx.fillStyle = '#7bb26a';
+    ctx.fillRect(0, game.groundY, canvas.width/DPR, canvas.height/DPR - game.groundY);
+    game.player.render(ctx);
+  }
+
+  // update UI every 300ms (score/highscore)
+  setInterval(() => {
+    if(game){
+      scoreEl.textContent = Math.floor(game.score);
+      distEl.textContent = game.distance + 'm';
+      highEl.textContent = Math.max(game.highscore, parseInt(localStorage.getItem(storageKey) || '0',10));
+    }
+  }, 300);
+
+  // helper beep on load (user gesture required for audio — only enable after interaction)
+  window.addEventListener('pointerdown', () => { if(!audioCtx && settings.sound){ try { ensureAudio(); } catch(e) {} } }, {once:true});
+
+  // initial message
+  function updateUI(){
+    scoreEl.textContent = '0';
+    distEl.textContent = '0m';
+    highEl.textContent = localStorage.getItem(storageKey) || '0';
+  }
+
+  // expose for debug
+  window._game = game;
+})();
+</script>
+</body>
+</html>
